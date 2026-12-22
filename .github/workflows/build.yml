@@ -1,8 +1,6 @@
 name: build
 
 on:
-  schedule:
-    - cron: "43 2 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -12,9 +10,6 @@ concurrency:
 
 jobs:
   build:
-    # Private repositories pay for minutes and get half the cores, so the
-    # schedule waits until this one is public. A run by hand always goes.
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     # The sessions' Ubuntu, not `latest`: the C libraries have to match.
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -59,6 +54,6 @@ jobs:
           echo "$KEY" > key
           gh release view latest >/dev/null 2>&1 ||
             gh release create latest --title "Latest build" --notes "Replaced whenever DBDelve's dependencies change."
-          # The key last, so an upload that failed is tried again next night.
+          # The key last, so an upload that failed is tried again on the next run.
           gh release upload latest "$RUNNER_TEMP/output/deps.tar.zst" --clobber
           gh release upload latest key --clobber

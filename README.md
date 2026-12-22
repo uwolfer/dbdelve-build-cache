@@ -4,9 +4,10 @@ Prebuilt dependencies of [DBDelve](https://github.com/ShayanAbbas1/dbdelve), so
 a fresh cloud development session does not spend over half an hour compiling
 them. Nothing here is for running the app.
 
-`.github/workflows/build.yml` checks every night whether the dependencies on
-DBDelve's `main` changed. If they did, it runs `build.sh` and replaces the
-assets of the `latest` release:
+Run the `build` workflow by hand from the Actions tab now and then, mainly after
+a dependency update. It checks whether the dependencies on DBDelve's `main`
+changed. If they did, it runs `build.sh` and replaces the assets of the `latest`
+release:
 
 - `deps.tar.zst`: cargo's target directory without DBDelve's own crate. Unpack
   it in `/root`; it lands in `/root/dbdelve-target`.
