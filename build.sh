@@ -42,9 +42,9 @@ cargo clippy --locked --all-targets
 git rev-parse HEAD:vendor > "$target/VENDOR_TREE"
 mkdir -p "$output"
 # DBDelve's own crate changes with every commit, and DuckDB's object files are
-# already in its library.
+# already in its library. The slash keeps the first pattern off dbdelve-target.
 tar c -C "$HOME" \
-  --exclude='dbdelve-*' --exclude='dbdelve_*' --exclude='libdbdelve*' \
+  --exclude='*/dbdelve-*' --exclude='*/dbdelve_*' --exclude='*/libdbdelve*' \
   --exclude=incremental --exclude=duckdb-sources \
   --exclude='libduckdb-sys-*/out/*.o' \
   dbdelve-target | zstd -T0 -10 -q -f -o "$output/deps.tar.zst"
