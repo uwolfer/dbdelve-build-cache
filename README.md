@@ -6,8 +6,9 @@ them. Nothing here is for running the app.
 
 Run the `build` workflow by hand from the Actions tab now and then, mainly after
 a dependency update. It checks whether the dependencies on DBDelve's `main`
-changed. If they did, it runs `build.sh` and replaces the assets of the `latest`
-release:
+changed. If they did, it runs `build.sh` and publishes a release with two files.
+The newest two releases are kept, older ones deleted. Sessions download from
+`releases/latest/download/`:
 
 - `deps.tar.zst`: cargo's target directory without DBDelve's own crate. Unpack
   it in `/root`; it lands in `/root/dbdelve-target`.

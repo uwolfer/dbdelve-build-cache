@@ -34,7 +34,7 @@ jobs:
               HEAD:Cargo.lock HEAD:Cargo.toml HEAD:rust-toolchain.toml HEAD:vendor HEAD:plugins
             cat build.sh
           } | sha256sum | cut -d' ' -f1)
-          published=$(gh release download latest --pattern key --output - 2>/dev/null || true)
+          published=$(gh release download --pattern key --output - 2>/dev/null || true)
           echo "key=$key" >> "$GITHUB_OUTPUT"
           if [ "$key" = "$published" ]; then
             echo "unchanged, nothing to build"
@@ -52,8 +52,16 @@ jobs:
           KEY: ${{ steps.compare.outputs.key }}
         run: |
           echo "$KEY" > key
-          gh release view latest >/dev/null 2>&1 ||
-            gh release create latest --title "Latest build" --notes "Replaced whenever DBDelve's dependencies change."
-          # The key last, so an upload that failed is tried again on the next run.
-          gh release upload latest "$RUNNER_TEMP/output/deps.tar.zst" --clobber
-          gh release upload latest key --clobber
+          # gh publishes the release once both files are up, so sessions never
+          # see half of one.
+          gh release create "build-$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/output/deps.tar.zst" key \
+            --latest --title "Build $GITHUB_RUN_NUMBER" --notes "DBDelve's prebuilt dependencies."
+      - name: delete all but this build and the one before
+        if: steps.compare.outputs.changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release list --limit 100 --exclude-drafts --json tagName,publishedAt \
+            --jq 'sort_by(.publishedAt) | reverse | .[2:][].tagName' |
+            while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
