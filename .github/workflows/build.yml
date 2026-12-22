@@ -1,0 +1,64 @@
+name: build
+
+on:
+  schedule:
+    - cron: "43 2 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: build
+
+jobs:
+  build:
+    # Private repositories pay for minutes and get half the cores, so the
+    # schedule waits until this one is public. A run by hand always goes.
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    # The sessions' Ubuntu, not `latest`: the C libraries have to match.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: check out DBDelve where the sessions have it
+        run: |
+          sudo mkdir -p /home/user
+          sudo git clone --depth 1 https://github.com/ShayanAbbas1/dbdelve /home/user/dbdelve
+      - name: compare with the published build
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          key=$({
+            sudo git -C /home/user/dbdelve rev-parse \
+              HEAD:Cargo.lock HEAD:Cargo.toml HEAD:rust-toolchain.toml HEAD:vendor HEAD:plugins
+            cat build.sh
+          } | sha256sum | cut -d' ' -f1)
+          published=$(gh release download latest --pattern key --output - 2>/dev/null || true)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          if [ "$key" = "$published" ]; then
+            echo "unchanged, nothing to build"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: build
+        if: steps.compare.outputs.changed
+        run: sudo ./build.sh "$RUNNER_TEMP/output"
+      - name: publish
+        if: steps.compare.outputs.changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          KEY: ${{ steps.compare.outputs.key }}
+        run: |
+          echo "$KEY" > key
+          gh release view latest >/dev/null 2>&1 ||
+            gh release create latest --title "Latest build" --notes "Replaced whenever DBDelve's dependencies change."
+          # The key last, so an upload that failed is tried again next night.
+          gh release upload latest "$RUNNER_TEMP/output/deps.tar.zst" --clobber
+          gh release upload latest key --clobber
